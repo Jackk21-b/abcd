@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Pesawat Tembak Musuh</title>
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: black;
+      overflow: hidden;
+    }
+    canvas {
+      background: linear-gradient(to bottom, #00111a, #000);
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let ship = { x: 180, y: 520, width: 40, height: 40 };
+    let bullets = [];
+    let enemies = [];
+    let explosions = [];
+    let score = 0;
+    let lives = 3;
+    let keys = {};
+    let gameOver = false;
+
+    // Load suara
+    const shootSound = new Audio("https://www.soundjay.com/button/beep-07.wav");
+    const explodeSound = new Audio("https://www.soundjay.com/button/beep-09.wav");
+
+    document.addEventListener("keydown", (e) => (keys[e.code] = true));
+    document.addEventListener("keyup", (e) => (keys[e.code] = false));
+
+    function drawShip() {
+      ctx.fillStyle = "cyan";
+      ctx.fillRect(ship.x, ship.y, ship.width, ship.height);
+    }
+
+    function drawBullets() {
+      ctx.fillStyle = "yellow";
+      bullets.forEach((b) => ctx.fillRect(b.x, b.y, 5, 10));
+    }
+
+    function drawEnemies() {
+      ctx.fillStyle = "red";
+      enemies.forEach((e) => ctx.fillRect(e.x, e.y, e.width, e.height));
+    }
+
+    function drawExplosions() {
+      explosions.forEach((ex) => {
+        ctx.fillStyle = `rgba(255,165,0,${ex.alpha})`;
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ex.radius += 2;
+        ex.alpha -= 0.05;
+      });
+      explosions = explosions.filter((ex) => ex.alpha > 0);
+    }
+
+    function drawHUD() {
+      ctx.fillStyle = "white";
+      ctx.font = "20px Arial";
+      ctx.fillText("Skor: " + score, 10, 20);
+      ctx.fillText("❤️: " + lives, 320, 20);
+    }
+
+    function drawGameOver() {
+      ctx.fillStyle = "white";
+      ctx.font = "40px Arial";
+      ctx.fillText("GAME OVER", 90, 300);
+      ctx.font = "20px Arial";
+      ctx.fillText("Tekan ENTER untuk restart", 80, 350);
+    }
+
+    function update() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (!gameOver) {
+        // Gerak pesawat
+        if (keys["ArrowLeft"] && ship.x > 0) ship.x -= 5;
+        if (keys["ArrowRight"] && ship.x < canvas.width - ship.width) ship.x += 5;
+
+        // Tembak
+        if (keys["Space"]) {
+          if (bullets.length === 0 || Date.now() - bullets[bullets.length - 1].time > 250) {
+            bullets.push({ x: ship.x + ship.width / 2 - 2, y: ship.y, time: Date.now() });
+            shootSound.currentTime = 0;
+            shootSound.play();
+          }
+        }
+
+        // Update peluru
+        bullets.forEach((b) => (b.y -= 7));
+        bullets = bullets.filter((b) => b.y > 0);
+
+        // Spawn musuh
+        if (Math.random() < 0.02) {
+          enemies.push({
+            x: Math.random() * 360,
+            y: 0,
+            width: 40,
+            height: 40,
+            direction: Math.random() > 0.5 ? 1 : -1, // arah zig-zag
+          });
+        }
+
+        // Update musuh
+        enemies.forEach((e) => {
+          e.y += 2;
+          e.x += e.direction * 2;
+          if (e.x <= 0 || e.x >= canvas.width - e.width) e.direction *= -1;
+        });
+
+        // Cek tabrakan peluru & musuh
+        bullets.forEach((b, bi) => {
+          enemies.forEach((e, ei) => {
+            if (b.x < e.x + e.width && b.x + 5 > e.x && b.y < e.y + e.height && b.y + 10 > e.y) {
+              explosions.push({ x: e.x + 20, y: e.y + 20, radius: 5, alpha: 1 });
+              enemies.splice(ei, 1);
+              bullets.splice(bi, 1);
+              score += 10;
+              explodeSound.currentTime = 0;
+              explodeSound.play();
+            }
+          });
+        });
+
+        // Cek musuh sampai bawah
+        enemies.forEach((e, ei) => {
+          if (e.y > canvas.height) {
+            enemies.splice(ei, 1);
+            lives--;
+            if (lives <= 0) gameOver = true;
+          }
+        });
+
+        drawShip();
+        drawBullets();
+        drawEnemies();
+        drawExplosions();
+        drawHUD();
+      } else {
+        drawGameOver();
+      }
+
+      requestAnimationFrame(update);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (gameOver && e.code === "Enter") restartGame();
+    });
+
+    function restartGame() {
+      bullets = [];
+      enemies = [];
+      explosions = [];
+      score = 0;
+      lives = 3;
+      gameOver = false;
+    }
+
+    update();
+  </script>
+</body>
+</html>
